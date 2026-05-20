@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>基金投資績效儀表板</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: #F0EAE0;
+            color: #3E2115;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(62, 33, 21, 0.12);
+            border-radius: 1rem;
+            box-shadow: 0 2px 12px rgba(62, 33, 21, 0.07);
+        }
+        .kpi-value {
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.02em;
+        }
+        .positive { color: #16803d; }
+        .negative { color: #CF202E; }
+
+        /* 下拉選單 */
+        #fundSelect {
+            appearance: none;
+            -webkit-appearance: none;
+            background-color: #fff;
+            border: 1.5px solid rgba(154, 114, 0, 0.45);
+            border-radius: 0.6rem;
+            color: #3E2115;
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 700;
+            padding: 0.45rem 2.4rem 0.45rem 0.85rem;
+            cursor: pointer;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%239A7200' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.7rem center;
+            box-shadow: 0 1px 4px rgba(62,33,21,0.08);
+            transition: border-color 0.18s, box-shadow 0.18s;
+            max-width: 260px;
+        }
+        #fundSelect:focus {
+            outline: none;
+            border-color: #9A7200;
+            box-shadow: 0 0 0 3px rgba(154,114,0,0.12);
+        }
+        #fundSelect option { background: #fff; color: #3E2115; }
+
+        .tag {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+        }
+        .table-row:nth-child(even) { background: rgba(62,33,21,0.04); }
+        .table-row:hover { background: rgba(154,114,0,0.07); }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(62,33,21,0.06); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb { background: rgba(154,114,0,0.3); border-radius: 3px; }
+
+        .fade-in { animation: fadeIn 0.22s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+        @media (max-width: 640px) { .kpi-value { font-size: 1.55rem; } }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+
+<div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- ── Header ── -->
+    <header class="glass-panel p-5 md:p-6">
+        <!-- 下拉選單列 -->
+        <div class="flex items-center gap-2 mb-4">
+            <label for="fundSelect" class="text-xs font-bold shrink-0" style="color:#7A5030;">選擇基金標的</label>
+            <select id="fundSelect">
+                <option value="alliance">安聯收益成長多重資產基金</option>
+                <option value="invesco">景順多元收益成長基金</option>
+            </select>
+        </div>
+
+        <!-- 基金標題 -->
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <div class="flex flex-wrap items-center gap-2 mb-2" id="headerTags"></div>
+                <h1 class="text-2xl md:text-3xl font-bold" style="color:#7A5A00;" id="headerTitle">—</h1>
+                <p class="text-sm mt-1 font-semibold" style="color:#7A5030;" id="headerSubtitle">—</p>
+            </div>
+            <div class="text-right text-sm font-semibold" style="color:#7A5030;">
+                <p id="headerPeriod">—</p>
+                <p>投入方式：單筆投入</p>
+                <p>資料來源：MoneyDJ 理財網</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- ── KPI Cards ── -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="kpiGrid">
+
+        <div class="glass-panel p-5 flex flex-col justify-between">
+            <p class="text-xs font-bold mb-3" style="color:#7A5030;" id="kpiLabel0">期初投入金額</p>
+            <div>
+                <p class="kpi-value text-3xl font-bold" style="color:#3E2115;">1,000,000</p>
+                <p class="text-xs mt-1 font-semibold" style="color:#9E7050;" id="kpiNote0">—</p>
+            </div>
+        </div>
+
+        <div class="glass-panel p-5 flex flex-col justify-between" style="border-left:4px solid #9A7200;">
+            <p class="text-xs font-bold mb-3" style="color:#7A5030;" id="kpiLabel1">期末基金淨值</p>
+            <div>
+                <p class="kpi-value text-3xl font-bold" style="color:#7A5A00;" id="kpiVal1">—</p>
+                <p class="text-xs mt-1 font-semibold" style="color:#9E7050;" id="kpiNote1">—</p>
+            </div>
+        </div>
+
+        <div class="glass-panel p-5 flex flex-col justify-between" style="border-left:4px solid #7A5030;">
+            <p class="text-xs font-bold mb-3" style="color:#7A5030;" id="kpiLabel2">累積配息金額</p>
+            <div>
+                <p class="kpi-value text-3xl font-bold" style="color:#7A5030;" id="kpiVal2">—</p>
+                <p class="text-xs mt-1 font-semibold" style="color:#9E7050;" id="kpiNote2">—</p>
+            </div>
+        </div>
+
+        <div class="glass-panel p-5 flex flex-col justify-between" style="border-left:4px solid #16803d;">
+            <p class="text-xs font-bold mb-3" style="color:#7A5030;">含息總報酬率</p>
+            <div>
+                <p class="kpi-value text-3xl font-bold" id="kpiReturn">—</p>
+                <p class="text-xs mt-1 font-semibold" style="color:#9E7050;">(期末淨值 + 累積配息 − 期初) / 期初</p>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ── Chart 1: 資產走勢 ── -->
+    <div class="glass-panel p-5 md:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-base font-bold" style="color:#3E2115;">資產價值走勢</h2>
+            <div class="flex flex-wrap items-center gap-4 text-xs font-bold" style="color:#7A5030;">
+                <span class="flex items-center gap-1.5">
+                    <span class="inline-block w-6 h-0.5" style="background:#9A7200;"></span>含息總資產
+                </span>
+                <span class="flex items-center gap-1.5">
+                    <span class="inline-block w-6" style="border-top:2px dashed rgba(154,114,0,0.6);"></span>基金淨值部位
+                </span>
+                <span class="flex items-center gap-1.5">
+                    <span class="inline-block w-3 h-3 rounded-sm" style="background:rgba(122,80,48,0.4);"></span>累積配息
+                </span>
+            </div>
+        </div>
+        <div class="relative" style="height:320px;"><canvas id="chartMain"></canvas></div>
+    </div>
+
+    <!-- ── Chart 2: 月配息 ── -->
+    <div class="glass-panel p-5 md:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-base font-bold" style="color:#3E2115;">每月配息金額</h2>
+            <p class="text-xs font-bold" id="divNote" style="color:#7A5030;">—</p>
+        </div>
+        <div class="relative" style="height:200px;"><canvas id="chartDiv"></canvas></div>
+    </div>
+
+    <!-- ── Chart 3: 基金淨值 ── -->
+    <div class="glass-panel p-5 md:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h2 class="text-base font-bold" style="color:#3E2115;">基金淨值走勢</h2>
+            <p class="text-xs font-bold" id="yieldNote" style="color:#7A5030;">—</p>
+        </div>
+        <div class="relative" style="height:220px;"><canvas id="chartNav"></canvas></div>
+    </div>
+
+    <!-- ── 資料表 ── -->
+    <div class="glass-panel p-5 md:p-6">
+        <h2 class="text-base font-bold mb-4" style="color:#3E2115;">逐月績效明細</h2>
+        <div class="overflow-x-auto -mx-1">
+            <table class="w-full text-sm" style="border-collapse:separate;border-spacing:0;">
+                <thead id="tableHead">
+                    <tr style="border-bottom:2px solid rgba(62,33,21,0.15);"></tr>
+                </thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── Footer ── -->
+    <footer class="text-center text-xs py-4 font-semibold" style="color:rgba(62,33,21,0.4);">
+        本頁資料僅供說明用途，過去績效不代表未來表現。淨值與配息取自 MoneyDJ 理財網，以配息基準日為準。
+    </footer>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  基金原始資料
+// ═══════════════════════════════════════════════
+const FUND_DATA = {
+
+    alliance: {
+        name:     '安聯收益成長多重資產基金',
+        fullName: '安聯收益成長多重資產基金-B類型(月配息)-新臺幣',
+        currency: 'TWD',
+        symbol:   '$',
+        period:   '2024/04/26 — 2026/04/28',
+        tags: [
+            { text:'安聯 ALLIANZ', bg:'rgba(154,114,0,0.12)', color:'#7A5A00', border:'rgba(154,114,0,0.4)' },
+            { text:'月配息',       bg:'rgba(122,80,48,0.12)', color:'#7A5030', border:'rgba(122,80,48,0.4)' },
+            { text:'新臺幣計價',   bg:'rgba(62,33,21,0.08)',  color:'#3E2115', border:'rgba(62,33,21,0.2)'  }
+        ],
+        dates: [
+            '2024/04/26','2024/05/29','2024/06/26','2024/07/29','2024/08/28',
+            '2024/09/26','2024/10/29','2024/11/26','2024/12/27','2025/01/22',
+            '2025/02/25','2025/03/27','2025/04/28','2025/05/27','2025/06/26',
+            '2025/07/29','2025/08/27','2025/09/25','2025/10/29','2025/11/25',
+            '2025/12/29','2026/01/28','2026/02/24','2026/03/27','2026/04/28'
+        ],
+        nav: [
+            8.2629, 8.2759, 8.381,  8.315,  8.2759,
+            8.3019, 8.3281, 8.5299, 8.3943, 8.5161,
+            8.3544, 8.1231, 7.9137, 7.8014, 7.8292,
+            7.971,  8.0783, 8.0783, 8.2657, 8.2152,
+            8.2353, 8.3066, 8.2252, 7.7688, 8.3392
+        ],
+        dist: [
+            0.044, 0.044, 0.044, 0.044, 0.044,
+            0.044, 0.044, 0.044, 0.044, 0.044,
+            0.044, 0.044, 0.055, 0.055, 0.055,
+            0.055, 0.055, 0.055, 0.056, 0.056,
+            0.056, 0.056, 0.056, 0.056, 0.059
+        ],
+        annualYield: [
+            0.0639, 0.0638, 0.0630, 0.0635, 0.0638,
+            0.0636, 0.0634, 0.0619, 0.0629, 0.0620,
+            0.0632, 0.0650, 0.0834, 0.0846, 0.0843,
+            0.0828, 0.0817, 0.0817, 0.0813, 0.0818,
+            0.0816, 0.0809, 0.0817, 0.0865, 0.0849
+        ],
+        divNoteText:   '每單位配息：$0.044 → $0.055 → $0.056 → $0.059（逐步調升）',
+        yieldNoteText: '年化配息率 6.2% — 8.6%',
+        navSuffix:     '(TWD)'
+    },
+
+    invesco: {
+        name:     '景順多元收益成長基金',
+        fullName: 'Invesco Global Income Fund A (USD Hgd) — MD1 USD',
+        currency: 'USD',
+        symbol:   '$',
+        period:   '2024/05/30 — 2026/04/30',
+        tags: [
+            { text:'景順 INVESCO', bg:'rgba(154,114,0,0.12)', color:'#7A5A00', border:'rgba(154,114,0,0.4)' },
+            { text:'月配息',       bg:'rgba(122,80,48,0.12)', color:'#7A5030', border:'rgba(122,80,48,0.4)' },
+            { text:'美元對沖',     bg:'rgba(62,33,21,0.08)',  color:'#3E2115', border:'rgba(62,33,21,0.2)'  }
+        ],
+        dates: [
+            '2024/05/30','2024/06/27','2024/07/31','2024/08/30',
+            '2024/09/30','2024/10/31','2024/11/29','2024/12/31',
+            '2025/01/31','2025/02/28','2025/03/31','2025/04/30',
+            '2025/05/30','2025/06/30','2025/07/31','2025/08/29',
+            '2025/09/30','2025/10/31','2025/11/28','2025/12/31',
+            '2026/01/30','2026/02/27','2026/03/31','2026/04/30'
+        ],
+        nav: [
+            10.5,   10.5928, 10.687,  10.8247, 10.8808, 10.7006,
+            10.8247, 10.6194, 10.8247, 10.8247, 10.4348, 10.396,
+            10.6599, 10.8669, 10.9232, 10.8669, 10.9091, 10.9948,
+            10.7831, 10.8247, 11.0091, 11.1405, 10.4738, 10.8527
+        ],
+        dist: Array(24).fill(0.07),
+        annualYield: [
+            0.0800, 0.0793, 0.0786, 0.0776, 0.0772, 0.0785,
+            0.0776, 0.0791, 0.0776, 0.0776, 0.0805, 0.0808,
+            0.0788, 0.0773, 0.0769, 0.0773, 0.0770, 0.0764,
+            0.0779, 0.0776, 0.0763, 0.0754, 0.0802, 0.0774
+        ],
+        divNoteText:   '每單位固定配息 $0.07 × 95,238 單位',
+        yieldNoteText: '年化配息率約 7.7%',
+        navSuffix:     '(USD)'
+    }
+};
+
+// ═══════════════════════════════════════════════
+//  計算函式
+// ═══════════════════════════════════════════════
+const INITIAL = 1_000_000;
+
+function compute(fd) {
+    const units = INITIAL / fd.nav[0];
+    return fd.dates.map((date, i) => {
+        const navValue   = units * fd.nav[i];
+        const monthlyDiv = units * fd.dist[i];
+        let cumDiv = 0;
+        for (let j = 0; j <= i; j++) cumDiv += units * fd.dist[j];
+        const totalAsset  = navValue + cumDiv;
+        const totalReturn = (totalAsset - INITIAL) / INITIAL;
+        return { date, nav: fd.nav[i], dist: fd.dist[i],
+                 annualYield: fd.annualYield[i],
+                 monthlyDiv, cumDiv, navValue, totalAsset, totalReturn };
+    });
+}
+
+// ═══════════════════════════════════════════════
+//  格式化
+// ═══════════════════════════════════════════════
+const fmt    = (n, d=0) => n.toLocaleString('en-US', { minimumFractionDigits:d, maximumFractionDigits:d });
+const fmtPct = (n) => (n >= 0 ? '+' : '') + (n * 100).toFixed(2) + '%';
+
+// ═══════════════════════════════════════════════
+//  Chart 參照
+// ═══════════════════════════════════════════════
+Chart.defaults.color = '#7A5030';
+Chart.defaults.font.family = "'PingFang TC','Microsoft JhengHei',sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.font.weight = '600';
+
+const TOOLTIP = {
+    backgroundColor: 'rgba(62,33,21,0.93)',
+    titleColor: '#F9F5F0',
+    bodyColor:  '#D4B896',
+    borderColor: 'rgba(154,114,0,0.4)',
+    borderWidth: 1,
+    padding: 12
+};
+
+let chartMain = null, chartDiv = null, chartNav = null;
+
+function makeLabel(date) { return date.slice(2, 7); }
+
+// ── 建立 / 更新 Chart 1 ──────────────────────
+function buildChartMain(rows) {
+    const canvas = document.getElementById('chartMain');
+    if (chartMain) { chartMain.destroy(); }
+    const ctx = canvas.getContext('2d');
+
+    const h = 320;
+    const gTotal = ctx.createLinearGradient(0,0,0,h);
+    gTotal.addColorStop(0,'rgba(154,114,0,0.22)');
+    gTotal.addColorStop(1,'rgba(154,114,0,0.02)');
+    const gDiv = ctx.createLinearGradient(0,0,0,h);
+    gDiv.addColorStop(0,'rgba(122,80,48,0.35)');
+    gDiv.addColorStop(1,'rgba(122,80,48,0.03)');
+
+    chartMain = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: rows.map(r => makeLabel(r.date)),
+            datasets: [
+                {
+                    label:'含息總資產',
+                    data: rows.map(r => Math.round(r.totalAsset)),
+                    borderColor:'#9A7200', borderWidth:2.5,
+                    backgroundColor:gTotal, fill:true, tension:0.35,
+                    pointRadius:3, pointBackgroundColor:'#9A7200',
+                    pointBorderColor:'#F0EAE0', pointBorderWidth:1.5, order:1
+                },
+                {
+                    label:'基金淨值部位',
+                    data: rows.map(r => Math.round(r.navValue)),
+                    borderColor:'rgba(154,114,0,0.55)', borderWidth:1.5,
+                    borderDash:[5,4], backgroundColor:'transparent',
+                    fill:false, tension:0.35, pointRadius:2,
+                    pointBackgroundColor:'rgba(154,114,0,0.6)', order:2
+                },
+                {
+                    label:'累積配息',
+                    data: rows.map(r => Math.round(r.cumDiv)),
+                    borderColor:'rgba(122,80,48,0.75)', borderWidth:1.5,
+                    backgroundColor:gDiv, fill:true, tension:0.35,
+                    pointRadius:2, pointBackgroundColor:'#7A5030', order:3
+                }
+            ]
+        },
+        options: {
+            responsive:true, maintainAspectRatio:false,
+            interaction:{ mode:'index', intersect:false },
+            plugins:{
+                legend:{ display:false },
+                tooltip:{
+                    ...TOOLTIP,
+                    callbacks:{ label: c => ` ${c.dataset.label}：$${c.parsed.y.toLocaleString('en-US')}` }
+                }
+            },
+            scales:{
+                x:{ grid:{ color:'rgba(62,33,21,0.07)' }, ticks:{ maxRotation:45, minRotation:30, color:'#7A5030' } },
+                y:{ grid:{ color:'rgba(62,33,21,0.07)' }, ticks:{ color:'#7A5030', callback: v => '$'+(v/1000).toFixed(0)+'K' } }
+            }
+        }
+    });
+}
+
+// ── 建立 / 更新 Chart 2 ──────────────────────
+function buildChartDiv(rows, fd) {
+    if (chartDiv) { chartDiv.destroy(); }
+    const ctx = document.getElementById('chartDiv').getContext('2d');
+
+    const yVals = rows.map(r => Math.round(r.monthlyDiv));
+    const yMin  = Math.min(...yVals) * 0.97;
+    const yMax  = Math.max(...yVals) * 1.03;
+
+    chartDiv = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: rows.map(r => makeLabel(r.date)),
+            datasets:[{
+                label:'月配息金額',
+                data: yVals,
+                backgroundColor:'rgba(122,80,48,0.5)',
+                borderColor:'rgba(122,80,48,0.85)',
+                borderWidth:1, borderRadius:4, borderSkipped:false
+            }]
+        },
+        options:{
+            responsive:true, maintainAspectRatio:false,
+            plugins:{
+                legend:{ display:false },
+                tooltip:{
+                    ...TOOLTIP,
+                    callbacks:{ label: c => ` 月配息：$${c.parsed.y.toLocaleString('en-US')} ${fd.currency}` }
+                }
+            },
+            scales:{
+                x:{ grid:{ display:false }, ticks:{ color:'#7A5030' } },
+                y:{ grid:{ color:'rgba(62,33,21,0.07)' },
+                    ticks:{ color:'#7A5030', callback: v => '$'+v.toLocaleString('en-US') },
+                    suggestedMin: yMin, suggestedMax: yMax }
+            }
+        }
+    });
+}
+
+// ── 建立 / 更新 Chart 3 ──────────────────────
+function buildChartNav(rows, fd) {
+    if (chartNav) { chartNav.destroy(); }
+    const ctx = document.getElementById('chartNav').getContext('2d');
+
+    const h = 220;
+    const gNav = ctx.createLinearGradient(0,0,0,h);
+    gNav.addColorStop(0,'rgba(154,114,0,0.18)');
+    gNav.addColorStop(1,'rgba(154,114,0,0.01)');
+
+    const initNav = fd.nav[0];
+    const navVals = fd.nav;
+    const navMin  = Math.min(...navVals, initNav) * 0.985;
+    const navMax  = Math.max(...navVals, initNav) * 1.015;
+
+    chartNav = new Chart(ctx, {
+        type:'line',
+        data:{
+            labels: rows.map(r => makeLabel(r.date)),
+            datasets:[
+                {
+                    label:'基金淨值',
+                    data: navVals,
+                    borderColor:'#9A7200', borderWidth:2,
+                    backgroundColor:gNav, fill:true, tension:0.35,
+                    pointRadius:3, pointBackgroundColor:'#9A7200',
+                    pointBorderColor:'#F0EAE0', pointBorderWidth:1.5
+                },
+                {
+                    label:'期初淨值',
+                    data: navVals.map(() => initNav),
+                    borderColor:'rgba(62,33,21,0.22)', borderWidth:1.5,
+                    borderDash:[6,4], backgroundColor:'transparent',
+                    fill:false, pointRadius:0, tension:0
+                }
+            ]
+        },
+        options:{
+            responsive:true, maintainAspectRatio:false,
+            plugins:{
+                legend:{ display:false },
+                tooltip:{
+                    ...TOOLTIP,
+                    filter: item => item.datasetIndex === 0,
+                    callbacks:{ label: c => ` 淨值：$${c.parsed.y.toFixed(4)} ${fd.currency}` }
+                }
+            },
+            scales:{
+                x:{ grid:{ color:'rgba(62,33,21,0.07)' }, ticks:{ color:'#7A5030' } },
+                y:{ grid:{ color:'rgba(62,33,21,0.07)' },
+                    ticks:{ color:'#7A5030', callback: v => '$'+v.toFixed(2) },
+                    suggestedMin: navMin, suggestedMax: navMax }
+            }
+        }
+    });
+}
+
+// ── 更新 DOM ─────────────────────────────────
+function updateDOM(fd, rows) {
+    const last  = rows[rows.length - 1];
+    const units = INITIAL / fd.nav[0];
+    const cur   = fd.currency;
+
+    // Header
+    document.getElementById('headerTitle').textContent    = fd.name;
+    document.getElementById('headerSubtitle').textContent = fd.fullName;
+    document.getElementById('headerPeriod').textContent   = `投資期間：${fd.period}`;
+
+    const tagsEl = document.getElementById('headerTags');
+    tagsEl.innerHTML = fd.tags.map(t =>
+        `<span class="tag" style="background:${t.bg};color:${t.color};border:1px solid ${t.border};">${t.text}</span>`
+    ).join('');
+
+    // KPI
+    document.getElementById('kpiLabel0').textContent = `期初投入金額 (${cur})`;
+    document.getElementById('kpiNote0').textContent  = `淨值 ${fd.nav[0].toFixed(4)} × ${fmt(units, 2)} 單位`;
+    document.getElementById('kpiLabel1').textContent = `期末基金淨值 (${cur})`;
+    document.getElementById('kpiVal1').textContent   = fmt(last.navValue);
+    document.getElementById('kpiNote1').textContent  = `淨值 ${last.nav.toFixed(4)} × ${fmt(units, 2)} 單位`;
+    document.getElementById('kpiLabel2').textContent = `累積配息金額 (${cur})`;
+    document.getElementById('kpiVal2').textContent   = fmt(last.cumDiv);
+    document.getElementById('kpiNote2').textContent  = `共 ${fd.dates.length} 期配息`;
+
+    const retEl = document.getElementById('kpiReturn');
+    retEl.textContent = fmtPct(last.totalReturn);
+    retEl.className   = 'kpi-value text-3xl font-bold ' + (last.totalReturn >= 0 ? 'positive' : 'negative');
+
+    // 圖表副標
+    document.getElementById('divNote').textContent   = fd.divNoteText;
+    document.getElementById('yieldNote').textContent = fd.yieldNoteText;
+}
+
+// ── 資料表 ───────────────────────────────────
+function buildTable(fd, rows) {
+    const cur = fd.currency;
+
+    // 表頭
+    const headRow = document.querySelector('#tableHead tr');
+    headRow.innerHTML = [
+        '日期','淨值','年化配息率',`月配息 (${cur})`,
+        `累積配息 (${cur})`,`淨值部位 (${cur})`,
+        `含息總資產 (${cur})`,'含息報酬率'
+    ].map((h, i) =>
+        `<th class="py-2 px-3 text-xs font-bold ${i===0?'text-left':'text-right'}" style="color:#7A5030;background:rgba(240,234,224,0.97);">${h}</th>`
+    ).join('');
+
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+
+    rows.forEach((r, i) => {
+        const isLast   = i === rows.length - 1;
+        const retColor = r.totalReturn >= 0 ? '#16803d' : '#CF202E';
+        const navChg   = i === 0 ? 0 : ((r.nav - fd.nav[i-1]) / fd.nav[i-1] * 100);
+        const navChgTxt = i === 0 ? '' :
+            `<span style="font-size:0.7rem;margin-left:4px;font-weight:700;color:${navChg>=0?'#16803d':'#CF202E'}">${navChg>=0?'+':''}${navChg.toFixed(2)}%</span>`;
+
+        const tr = document.createElement('tr');
+        tr.className = 'table-row';
+        if (isLast) tr.style.fontWeight = '700';
+
+        tr.innerHTML = `
+            <td class="py-2 px-3 font-semibold" style="color:${isLast?'#7A5A00':'#3E2115'};white-space:nowrap;">${r.date}</td>
+            <td class="py-2 px-3 text-right font-semibold" style="color:#3E2115;">${r.nav.toFixed(4)}${navChgTxt}</td>
+            <td class="py-2 px-3 text-right font-semibold" style="color:#7A5030;">${(r.annualYield*100).toFixed(2)}%</td>
+            <td class="py-2 px-3 text-right font-semibold" style="color:#7A5030;">${fmt(r.monthlyDiv,2)}</td>
+            <td class="py-2 px-3 text-right font-semibold" style="color:#7A5030;">${fmt(r.cumDiv,2)}</td>
+            <td class="py-2 px-3 text-right font-semibold" style="color:${isLast?'#7A5A00':'#3E2115'}">${fmt(r.navValue,2)}</td>
+            <td class="py-2 px-3 text-right" style="color:${isLast?'#7A5A00':'#3E2115'};font-weight:${isLast?700:600}">${fmt(r.totalAsset,2)}</td>
+            <td class="py-2 px-3 text-right font-bold" style="color:${retColor};">${fmtPct(r.totalReturn)}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+// ── 主渲染函式 ────────────────────────────────
+function render(fundKey) {
+    const fd   = FUND_DATA[fundKey];
+    const rows = compute(fd);
+
+    updateDOM(fd, rows);
+    buildChartMain(rows);
+    buildChartDiv(rows, fd);
+    buildChartNav(rows, fd);
+    buildTable(fd, rows);
+
+    // fade 動畫
+    document.querySelectorAll('.glass-panel').forEach(el => {
+        el.classList.remove('fade-in');
+        void el.offsetWidth;
+        el.classList.add('fade-in');
+    });
+}
+
+// ── 初始化 ────────────────────────────────────
+const sel = document.getElementById('fundSelect');
+sel.addEventListener('change', () => render(sel.value));
+render(sel.value); // 預設顯示第一個
+</script>
+
+</body>
+</html>
